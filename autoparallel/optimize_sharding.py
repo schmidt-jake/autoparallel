@@ -299,6 +299,7 @@ class ShardingOptimizer:
         mesh,
         *,
         repeated_subgraphs=False,
+        regions=None,
         persistent_aliases=None,
         solver_time_limit_seconds: float | None = None,
         grad_reduce_dtype: torch.dtype | None = None,
@@ -355,9 +356,17 @@ class ShardingOptimizer:
 
         self.cluster_links: dict[tuple, tuple] = {}
         self.skipped_clusters: list[dict[str, Any]] = []
-        if repeated_subgraphs:
+        # ``regions(graph, strats)``: the caller's own clusters of identical regions (a list
+        # of groups, each a list of equally long node lists on ``graph``, the concretized
+        # copy this optimizer works on), linked as ``repeated_subgraphs``' are and checked
+        # the same way; it replaces ``get_identical_regions``.
+        if regions is not None or repeated_subgraphs:
             t = time.time()
-            clusters = get_identical_regions(self.gm.graph, self.strats)
+            clusters = (
+                regions(self.gm.graph, self.strats)
+                if regions is not None
+                else get_identical_regions(self.gm.graph, self.strats)
+            )
             logger.debug(f"Found {len(clusters)} clusters in {time.time() - t:.2f}s")
             self.create_cluster_links(clusters)
 
